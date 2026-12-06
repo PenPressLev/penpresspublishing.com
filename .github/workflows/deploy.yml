@@ -1,4 +1,7 @@
 # Publishes the site to GitHub Pages on every change, and on demand.
+# The deploy step sometimes fails on GitHub's side just after the upload
+# ("No artifacts named github-pages were found"). It is tried up to three
+# times, with a pause between tries, before the run is marked failed.
 name: Publish site
 on:
   push:
@@ -16,7 +19,7 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      url: ${{ steps.deployment.outputs.page_url || steps.deployment2.outputs.page_url || steps.deployment3.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
       - name: Assemble the public folder
@@ -28,5 +31,24 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
+      - name: Let the upload settle
+        run: sleep 15
       - id: deployment
+        name: Deploy (first try)
+        continue-on-error: true
+        uses: actions/deploy-pages@v4
+      - name: Wait before the second try
+        if: steps.deployment.outcome == 'failure'
+        run: sleep 45
+      - id: deployment2
+        name: Deploy (second try)
+        if: steps.deployment.outcome == 'failure'
+        continue-on-error: true
+        uses: actions/deploy-pages@v4
+      - name: Wait before the third try
+        if: steps.deployment.outcome == 'failure' && steps.deployment2.outcome == 'failure'
+        run: sleep 90
+      - id: deployment3
+        name: Deploy (third try)
+        if: steps.deployment.outcome == 'failure' && steps.deployment2.outcome == 'failure'
         uses: actions/deploy-pages@v4
