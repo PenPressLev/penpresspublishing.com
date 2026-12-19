@@ -1193,20 +1193,26 @@ footer .links a{color:var(--fg-2);text-decoration:none}
   var heroWatch={morning:'sunrise',day:'noon',sunday:'sunset',night:'midnight'},lastHero='';
   function setHeroVerse(name,dayNum){
     if(!strikes)return;
-    var n=strikes.days.length, st=strikes.days[(dayNum+Math.floor(n/2))%n][heroWatch[name]], id=name+dayNum;
+    var cs=curSet(dayNum), n=cs.days.length, st=cs.days[(cs.i+Math.floor(n/2))%n][heroWatch[name]], id=name+dayNum;
     if(!st||id===lastHero)return; lastHero=id;
     document.getElementById('heroVerse').textContent='\u201c'+st.text+'\u201d';
     document.getElementById('heroRef').textContent=st.ref+' \u00b7 KJV';
   }
 
   // The Four Watches: one strike per watch (midnight, sunrise, noon, sunset), Eastern time; a 31-day cycle from Genesis to Revelation, KJV
-  var strikes=null,lastStrike='';
+  var strikes=null,strikes27=null,start27=Math.round(Date.UTC(2027,0,1)/864e5),lastStrike='';
   fetch('assets/strikes.json').then(function(r){return r.json()}).then(function(j){strikes=j;tick()}).catch(function(){});
+  fetch('assets/strikes-2027.json').then(function(r){return r.json()}).then(function(j){strikes27=j;lastStrike='';lastHero='';tick()}).catch(function(){});
+  // From January 1, 2027 the 2027 set turns, Day 1 on that date; before then, or if it fails to load, the 2026 set
+  function curSet(dayNum){
+    if(strikes27&&dayNum>=start27){return {days:strikes27.days,i:(dayNum-start27)%strikes27.days.length}}
+    return {days:strikes.days,i:dayNum%strikes.days.length};
+  }
   function setStrike(h,dayNum,sun){
     if(!strikes)return;
     var rise=sun&&sun.rise!=null?sun.rise:6, set=sun&&sun.set!=null?sun.set:18;
     var idx=h<rise?0:h<12?1:h<set?2:3, key=['midnight','sunrise','noon','sunset'][idx];
-    var day=strikes.days[dayNum%strikes.days.length], st=day[key], id=key+dayNum;
+    var cs=curSet(dayNum), day=cs.days[cs.i], st=day[key], id=key+dayNum;
     if(id===lastStrike)return; lastStrike=id;
     var q=document.getElementById('strikeText');
     document.getElementById('strikeWatch').textContent=strikes.watches[idx];
